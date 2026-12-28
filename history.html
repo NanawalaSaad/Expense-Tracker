@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="glass-panel rounded-2xl p-8 shadow-2xl flex flex-col h-[75vh]">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-semibold"><i class="fas fa-list mr-2 text-blue-400"></i> Full Transaction Ledger</h2>
+        <div class="text-lg px-4 py-2 bg-slate-800 rounded-full border border-slate-600">
+            Total Spend: <span id="totalSpend" class="font-bold text-emerald-400">₹0.00</span>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-3" id="expenseList">
+        <div class="text-center text-slate-400 mt-10"><i class="fas fa-spinner fa-spin text-2xl mb-2"></i><br>Loading records...</div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', loadExpenses);
+
+    async function loadExpenses() {
+        try {
+            const response = await fetch('/api/expenses');
+            const result = await response.json();
+            if(response.ok) renderExpenses(result.data);
+        } catch (error) {
+            document.getElementById('expenseList').innerHTML = `<p class="text-red-400 text-center mt-10">Error loading data.</p>`;
+        }
+    }
+
+    const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+    function renderExpenses(expenses) {
+        const container = document.getElementById('expenseList');
+        const totalSpan = document.getElementById('totalSpend');
+        container.innerHTML = '';
+        
+        if (expenses.length === 0) {
+            container.innerHTML = `<p class="text-center text-slate-400 mt-10">No transactions recorded yet.</p>`;
+            return;
+        }
+
+        let total = 0;
+
+        expenses.forEach(exp => {
+            total += parseFloat(exp.amount);
+            const colorClass = getEmotionColor(exp.emotion);
+            const dateObj = new Date(exp.date);
+            const dateString = dateObj.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
+
+            const card = `
+                <div class="flex items-center justify-between p-4 bg-slate-800/40 rounded-xl border border-slate-700/50 hover:bg-slate-700/50 transition-colors">
+                    <div class="flex items-center space-x-4">
+                        <div class="h-12 w-12 rounded-full bg-slate-800 flex items-center justify-center text-xl shadow-inner border border-slate-600 ${colorClass}">
+                            ${getEmoji(exp.emotion)}
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-slate-100 text-lg">${esc(exp.item)}</h3>
+                            <p class="text-sm text-slate-400">${exp.category} &nbsp;•&nbsp; ${dateString}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-xl text-slate-200">₹${parseFloat(exp.amount).toFixed(2)}</p>
+                        <p class="text-xs ${colorClass} uppercase tracking-wider font-bold mt-1">${exp.emotion}</p>
+                    </div>
+                </div>
+            `;
+            container.innerHTML += card;
+        });
+
+        totalSpan.innerText = `₹${total.toFixed(2)}`;
+    }
+</script>
+{% endblock %}
